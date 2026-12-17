@@ -20,11 +20,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Fix WelcomeView
+        run: sed -i 's/\([ !({]\)Character\./\1java.lang.Character./g' app/src/main/java/com/sigmex/game/WelcomeView.kt
       - name: Restore keystore
         if: env.KS != ''
         run: echo "$KS" | base64 -d > release.jks
       - name: Build
-        run: gradle assembleDebug assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs=-Xmx4g
+        run: |
+          set -o pipefail
+          gradle assembleDebug assembleRelease bundleRelease --no-daemon -Dorg.gradle.jvmargs=-Xmx4g 2>&1 | tee build.log
+      - name: Show errors
+        if: failure()
+        run: grep '^e:' build.log || tail -40 build.log
       - uses: actions/upload-artifact@v4
         with:
           name: APK
